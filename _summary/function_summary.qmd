@@ -1,0 +1,354 @@
+## Key R functions used in this notebook
+
+This page collects every new R function you used in this tutorial, in one place, as a quick-reference glossary. Each function below follows the same format:
+
+- **Package:** where the function comes from. Most functions you'll meet early on are **Base R** (built into R, no setup needed). Others live in packages that must be loaded first with `library()`.
+- **What it does:** a plain-English explanation, no jargon.
+- **Why you'd use it:** the everyday analyst reason you'd reach for it.
+- **Arguments:** the inputs you put inside the parentheses `()` to tell the function exactly what to work on. Some are required, some are optional. Arguments listed here are not necessarily exhaustive.
+- **Example:** the function used on this tutorial's HR employee dataset.
+
+For more information on any function, use ?`function_name` in the R console (e.g. `?kmeans`) to see the official documentation, which includes a full list of arguments, descriptions, and often many examples.
+
+### `clean_names()`
+
+**Package:** janitor
+
+**What it does:** Rewrites all the column names of a data frame into a consistent, tidy format called snake_case: lowercase words separated by underscores.
+
+**Why you'd use it:** Raw data files often arrive with messy column names, such as spaces, capital letters, or inconsistent punctuation. Clean, consistent names are easier and safer to type in code.
+
+**Arguments:**
+
+- `dat` — the data frame whose column names you want to clean.
+
+**Example:**
+
+```{r}
+#| eval: false
+df <-
+  read_csv("data/hr_attrition.csv") |>
+  clean_names()
+```
+
+### `case_when()`
+
+**Package:** dplyr (loaded with `library(tidyverse)`)
+
+**What it does:** Checks a list of conditions in order and assigns a value based on which one is true, all in a single step.
+
+**Why you'd use it:** To sort observations into more than two categories, such as building a rule-of-thumb employee segmentation from two variables.
+
+**Arguments:**
+
+- `condition ~ result` — each line pairs a condition (something that is `TRUE` or `FALSE`) with the value to assign when that condition is met. R works through the lines in order and uses the first match.
+- `.default` — the value to assign when none of the conditions above are met.
+
+**Example:**
+
+```{r}
+#| eval: false
+df_rule <-
+  df |>
+  mutate(
+    rule_segment = case_when(
+      job_satisfaction >= 2 & distance_from_home < 10 ~ "Higher satisfaction, shorter commute",
+      job_satisfaction >= 2 & distance_from_home >= 10 ~ "Higher satisfaction, longer commute",
+      job_satisfaction < 2 & distance_from_home < 10 ~ "Lower satisfaction, shorter commute",
+      .default = "Lower satisfaction, longer commute"
+    )
+  )
+```
+
+### `recipe()`
+
+**Package:** recipes
+
+**What it does:** Starts a preprocessing "recipe," a step-by-step plan for preparing data before modelling. It does not change the data yet, it only defines the plan.
+
+**Why you'd use it:** K-means clustering needs numeric variables on a comparable scale. A recipe lets you write down that preparation plan clearly, before applying it.
+
+**Arguments:**
+
+- `~ .` — a formula telling the recipe which columns to consider. `~ .` means "all columns."
+- `data` — the data frame the recipe is based on.
+
+**Example:**
+
+```{r}
+#| eval: false
+rec <- recipe(~ ., data = df_kmeans)
+```
+
+### `step_normalize()`
+
+**Package:** recipes
+
+**What it does:** Adds a step to a recipe that rescales numeric columns so that each one has a mean of 0 and a standard deviation of 1.
+
+**Why you'd use it:** K-means clustering measures distance between employees. Variables measured on very different scales, like income in dollars versus a satisfaction score from 1 to 4, need to be put on a comparable footing first, or the larger-scale variable will dominate.
+
+**Arguments:**
+
+- a selector telling the step which columns to normalise, often `all_numeric_predictors()`.
+
+**Example:**
+
+```{r}
+#| eval: false
+rec <-
+  recipe(~ ., data = df_kmeans) |>
+  step_normalize(all_numeric_predictors())
+```
+
+### `all_numeric_predictors()`
+
+**Package:** recipes
+
+**What it does:** A helper that automatically selects every numeric predictor column in a recipe, so you don't have to type each column name yourself.
+
+**Why you'd use it:** It saves time and avoids mistakes when you want a preprocessing step, like normalising, to apply to every numeric column at once.
+
+**Arguments:**
+
+- *(none)* — it takes no arguments. It selects columns automatically based on their type.
+
+**Example:**
+
+```{r}
+#| eval: false
+step_normalize(all_numeric_predictors())
+```
+
+### `prep()`
+
+**Package:** recipes
+
+**What it does:** Works out and stores everything a recipe needs in order to carry out its steps. For `step_normalize()`, this means calculating the mean and standard deviation of each column.
+
+**Why you'd use it:** Preprocessing in the recipes package is split into two stages: working out what to do (`prep()`) and then doing it (`bake()`). This keeps the workflow organised and easy to reuse.
+
+**Arguments:**
+
+- `x` — the recipe to prepare.
+
+**Example:**
+
+```{r}
+#| eval: false
+rec |> prep()
+```
+
+### `bake()`
+
+**Package:** recipes
+
+**What it does:** Applies a prepared recipe to a dataset and returns the finished, processed data frame.
+
+**Why you'd use it:** This is the step that actually produces your scaled, ready-to-use dataset for clustering.
+
+**Arguments:**
+
+- `object` — the prepared recipe, the output of `prep()`.
+- `new_data` — the data to apply the recipe to. Use `new_data = NULL` to apply it to the same data the recipe was built on.
+
+**Example:**
+
+```{r}
+#| eval: false
+df_scaled <-
+  rec |>
+  prep() |>
+  bake(new_data = NULL)
+```
+
+### `across()`
+
+**Package:** dplyr (loaded with `library(tidyverse)`)
+
+**What it does:** Applies the same calculation to several columns at once, inside `summarise()` or `mutate()`.
+
+**Why you'd use it:** Instead of writing a separate line to calculate the mean and standard deviation of every column, `across()` lets you do it for all columns in one line.
+
+**Arguments:**
+
+- `.cols` — which columns to apply the calculation to, such as `everything()`.
+- `.fns` — the function, or list of functions, to apply to each column.
+
+**Example:**
+
+```{r}
+#| eval: false
+df_scaled |>
+  summarise(
+    across(
+      everything(),
+      list(mean = mean, sd = sd)
+    )
+  )
+```
+
+### `everything()`
+
+**Package:** tidyselect (loaded with `library(tidyverse)`)
+
+**What it does:** A helper that selects every column in the data frame.
+
+**Why you'd use it:** A quick way to say "apply this to all the columns" without typing out every column name.
+
+**Arguments:**
+
+- *(none)* — it takes no arguments.
+
+**Example:**
+
+```{r}
+#| eval: false
+across(everything(), list(mean = mean, sd = sd))
+```
+
+### `list()`
+
+**Package:** Base R
+
+**What it does:** Bundles several values, or even several functions, together into a single object.
+
+**Why you'd use it:** Some functions, like `across()`, expect a list of functions to apply. `list()` lets you package up more than one function together, each with its own name.
+
+**Arguments:**
+
+- `...` — the items to include, optionally each given a name, such as `mean = mean, sd = sd`.
+
+**Example:**
+
+```{r}
+#| eval: false
+list(mean = mean, sd = sd)
+```
+
+### `set.seed()`
+
+**Package:** Base R
+
+**What it does:** Fixes R's random number generator to a specific starting point, so a "random" process gives the same result every time you run it.
+
+**Why you'd use it:** K-means clustering starts from a random set of initial cluster centres. Setting a seed makes your results reproducible, so you and your classmates get the same clusters when you run the same code.
+
+**Arguments:**
+
+- `seed` — a single number of your choice, such as `123`. The exact number does not matter, as long as you reuse it whenever you want the same result again.
+
+**Example:**
+
+```{r}
+#| eval: false
+set.seed(123)
+```
+
+### `kmeans()`
+
+**Package:** Base R (stats package, which loads automatically)
+
+**What it does:** Runs K-means clustering, grouping the rows of a numeric dataset into a chosen number of clusters based on how similar they are.
+
+**Why you'd use it:** To find groups of employees with similar characteristics, letting the data suggest the groups instead of defining them yourself with fixed rules.
+
+**Arguments:**
+
+- `x` — the numeric data frame or matrix to cluster. Every column must be numeric.
+- `centers` — the number of clusters, `k`, you want the algorithm to find.
+- `nstart` — how many times to repeat the clustering from different random starting points, keeping the best result. Using several starts (e.g. `10`) helps avoid a poor result caused by an unlucky starting point.
+
+**Example:**
+
+```{r}
+#| eval: false
+set.seed(123)
+
+kmeans_full <-
+  kmeans(
+    df_scaled,
+    centers = 4,
+    nstart = 10
+  )
+```
+
+### `fviz_cluster()`
+
+**Package:** factoextra
+
+**What it does:** Draws a plot showing how the observations have been grouped into clusters.
+
+**Why you'd use it:** A visual check is a fast way to see whether the clusters look reasonably separated, before digging into the summary numbers.
+
+**Arguments:**
+
+- the clustering result, such as a `kmeans()` object.
+- `data` — the dataset that was clustered, used to plot the points.
+- `geom` — what to draw, such as `"point"` for the individual data points.
+- `ggtheme` — the ggplot2 theme to use for the plot's appearance, such as `theme_minimal()`.
+- `main` — the title of the plot.
+
+**Example:**
+
+```{r}
+#| eval: false
+fviz_cluster(
+  kmeans_full,
+  data = df_scaled,
+  geom = "point",
+  ggtheme = theme_minimal(),
+  main = "5-variable K-means clustering"
+)
+```
+
+### `as.factor()`
+
+**Package:** Base R
+
+**What it does:** Converts a variable, such as a number, into a factor: R's data type for categories rather than quantities.
+
+**Why you'd use it:** The cluster numbers produced by `kmeans()` are stored as plain numbers, but they represent categories (cluster 1, cluster 2, and so on), not amounts you would add together. Converting to a factor tells R, and functions like `group_by()`, to treat them as categories.
+
+**Arguments:**
+
+- `x` — the value or column to convert into a factor.
+
+**Example:**
+
+```{r}
+#| eval: false
+df_compare <-
+  df |>
+  select(attrition, job_satisfaction, distance_from_home) |>
+  mutate(cluster = as.factor(kmeans_small$cluster))
+```
+
+### `fviz_nbclust()`
+
+**Package:** factoextra
+
+**What it does:** Runs K-means clustering repeatedly across a range of possible values of `k`, and plots a summary, such as the "elbow" plot, to help you choose a sensible number of clusters.
+
+**Why you'd use it:** Choosing `k` is a judgment call. This plot gives you evidence, specifically how much within-cluster variation drops as you add more clusters, to help you make a defensible choice.
+
+**Arguments:**
+
+- `x` — the numeric dataset to cluster.
+- `FUNcluster` — the clustering function to use, such as `kmeans`.
+- `method` — which diagnostic to plot. `"wss"` plots within-cluster sum of squares, a measure of how spread out the points are within each cluster.
+- `k.max` — the largest number of clusters to try.
+- `nstart` — how many random starts to use for each value of `k` (see `kmeans()`).
+
+**Example:**
+
+```{r}
+#| eval: false
+fviz_nbclust(
+  df_scaled,
+  kmeans,
+  method = "wss",
+  k.max = 10,
+  nstart = 10
+)
+```

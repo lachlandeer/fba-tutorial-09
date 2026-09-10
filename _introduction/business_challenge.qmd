@@ -37,6 +37,7 @@ Here's the packages we will need to complete the exercises:
 
 ```{r}
 #| message: false
+#| eval: true
 library(tidyverse)  # data manipulation and plotting
 library(janitor)    # cleaning column names
 library(recipes)    # For data preprocessing
@@ -49,9 +50,10 @@ library(broom)      # tidy output of clustering results
 Let's load the data that we will use today:
 
 ```{r}
+#| eval: true
 df <-
-    read_csv("data/hr_attrition.csv") |> 
-    # tidy up column names to snake_case 
+    read_csv("data/hr_attrition.csv") |>
+    # tidy up column names to snake_case
     clean_names()
 ```
 
